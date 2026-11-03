@@ -50,7 +50,14 @@ except ImportError:
 
 MCP_PORT_DEFAULT = 9247
 _PROJECT = Path(__file__).resolve().parents[1]
-_REPO_CLONE = _PROJECT.parents[2]  # .wt/lang-660/auto-lang
+# PLAN-057 T-02：路径布局守卫——原式 `_PROJECT.parents[2]` 只在
+# `.wt/lang-NNN/auto-weather` 组树布局成立（008 时代）；独立 clone
+# （D:/autostack/auto-weather）parents[2] 越界。回退值仅被
+# resolve_auto_bin() 作存在性探测，不改任何测试不变量。
+try:
+    _REPO_CLONE = _PROJECT.parents[2]  # .wt/lang-660/auto-lang
+except IndexError:
+    _REPO_CLONE = _PROJECT.parent
 _DEFAULT_BIN = Path(r"D:/autostack/auto-lang/target/debug/auto.exe")
 AUTO_BIN = os.environ.get("AUTO_BIN", str(_DEFAULT_BIN))
 
@@ -63,6 +70,12 @@ _BOOT_SEQ = 0  # launch_vm 日志名序号（崩溃证据保留）
 
 
 def pick_free_port(start=MCP_PORT_DEFAULT) -> int:
+    # PLAN-057 T-02：外置钉定优先——本机 9247..94xx 大段落在系统保留区间
+    # （bind os error 10013 机器事实），AUTOUI_MCP_PORT 显式给钉时直接采用；
+    # 缺省行为不变（检查不变量未动，056 同类 harness 适配）。
+    env_port = os.environ.get("AUTOUI_MCP_PORT")
+    if env_port:
+        return int(env_port)
     for port in range(start, start + 100):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             if s.connect_ex(("127.0.0.1", port)) != 0:

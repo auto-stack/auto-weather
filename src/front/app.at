@@ -66,6 +66,11 @@ style aqi_mid = "text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-prima
 // 物化——os-config VG12-14 终版 API 形状规则）。
 use back.api: weather_search, cities_get, cities_add, cities_remove, weather_report_at, settings_get, settings_set, cities_move
 
+// auto-os/PLAN-057 T-02：官方主题包主题名导入（031 合同消费面——pac `dep
+// themes` 声明使包可解析，本 use 把包内 pub 主题收进收集链；无此行 themes
+// 树不注册，design.theme/follow 宿主候选都会在 C-11 未注册拒绝）。
+use themes.themes: Auto
+
 // PLAN-007 i18n：lang 贯穿取数链；界面文案全量 t_* 变量化（见 model）
 
 widget App {
@@ -221,6 +226,17 @@ widget App {
             { day: "周四", icon: "🌧️", cond: "小雨", tmin: "17°", tmax: "24°" },
             { day: "周五", icon: "⛅", cond: "多云", tmin: "19°", tmax: "27°" }
         ]
+    }
+
+    // auto-os/PLAN-057 T-02：主题设计默认（独立默认腿）。theme="Auto" 经 pac
+    // `dep themes`（vendor/themes 固定快照）注册的官方树解析；mode 由既有
+    // dark_mode 状态驱动（默认 true = 暗色，与原"不写死 theme"的 458 契约
+    // 独立默认一致；应用内 ToggleTheme/SetTheme 语义不变）。桌面内宿主策略
+    // 完整快照（family+mode）按 031 full-host 语义整体接管本默认（follow——
+    // pac theme 键保持缺省），独立/无宿主环境回落本默认。
+    design {
+        theme: "Auto"
+        mode: if .dark_mode { "dark" } else { "light" }
     }
 
     view {

@@ -10,6 +10,15 @@ window: "960x680"
 desktop: "true"
 # 不写死 theme/accent —— 跟随宿主/CLI；应用内 ToggleTheme 翻转 dark_mode。
 # r8：不声明 dep stylekit —— rust/a2r 轨不解析该导入；hint_text 内联。
+# auto-os/PLAN-057 T-02：官方主题包正式接入——`vendor/themes` 为 UI 管理渠道
+# 发布的**固定版本快照**（themes 0.2.0，内容 digest
+# 9fa07742dc68aa5377ae06cb2d966386002063f184c515b6c5dddf8a6bef838e，
+# per-file sha256 与源包逐文件校验同律；不可二次编辑、非第二权威源）。
+# theme 键保持缺省 = follow 宿主（宿主策略完整快照 > 本 design 默认 > legacy
+# 回退）；品牌 accent（indigo）豁免不映射。主合同反链见 README。
+dep themes {
+    path: "vendor/themes"
+}
 front_port: 17816
 # v0.6-dev 真实数据后端（Open-Meteo 代理，src/back/api.at）。
 # 刻意不声明 api: "rust"：该字段在 VM 轨强制 Rust Axum 分离后端，
