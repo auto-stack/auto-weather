@@ -19,6 +19,10 @@ desktop: "true"
 dep themes {
     path: "vendor/themes"
 }
+
+dep map_view {
+    path: "vendor/map-view"
+}
 front_port: 17816
 # v0.6-dev 真实数据后端（Open-Meteo 代理，src/back/api.at）。
 # 刻意不声明 api: "rust"：该字段在 VM 轨强制 Rust Axum 分离后端，

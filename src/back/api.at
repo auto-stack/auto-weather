@@ -790,6 +790,10 @@ fn impl_search(q str, lang str) SearchOut {
 // ── PLAN-001：城市列表持久化（local_data_dir JSON 文件）──
 // PLAN-009：升格为唯一有序城市表（位置 0=主城市，缺省种子=北京）
 fn cities_dir() str {
+    let custom str = env.get("AUTO_WEATHER_DATA_DIR")
+    if custom != "" {
+        return custom
+    }
     return env.local_data_dir() + "/auto-weather"
 }
 
@@ -1248,6 +1252,37 @@ fn impl_report(city str, ut str, uw str, lang str) ReportOut {
 }
 
 fn impl_report_ll(lat str, lon str, ut str, uw str, lang str) ReportOut {
+    if env.get("AUTO_WEATHER_OFFLINE") == "1" {
+        return ReportOut {
+            ok: true,
+            error: "",
+            source: f"local-offline (${lat},${lon})",
+            condition: "sunny",
+            cond_zh: "晴",
+            icon: "☀",
+            temp: if lat == "31.23" { "26°" } else { "21°" },
+            feels: if lat == "31.23" { "27°" } else { "22°" },
+            humidity: "55%",
+            wind: "10 km/h",
+            wind_dir: "E",
+            pressure: "1015 hPa",
+            visibility: "15 km",
+            uv: "中等",
+            aqi: "42",
+            aqi_level: "优",
+            pm25: "18",
+            pm10: "32",
+            o3: "45",
+            updated_at: "12:00",
+            hourly: [],
+            daily: [],
+            indices: [],
+            precip: [],
+            alert_level: "",
+            alert_title: "",
+            alert_text: ""
+        }
+    }
     var out ReportOut = ReportOut {
         ok: false,
         error: "unknown error",

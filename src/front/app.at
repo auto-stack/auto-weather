@@ -64,18 +64,18 @@ style aqi_mid = "text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-prima
 // r.ok=false，全场保留下方演示样本（渐进降级，与 027-file-manager 同构）。
 // PLAN-001：城市搜索/自定义城市/任意坐标报文（平行 str 数组 + 索引循环
 // 物化——os-config VG12-14 终版 API 形状规则）。
+use auto.json
 use back.api: weather_search, cities_get, cities_add, cities_remove, weather_report_at, settings_get, settings_set, cities_move
 
-// auto-os/PLAN-057 T-02：官方主题包主题名导入（031 合同消费面——pac `dep
-// themes` 声明使包可解析，本 use 把包内 pub 主题收进收集链；无此行 themes
-// 树不注册，design.theme/follow 宿主候选都会在 C-11 未注册拒绝）。
 use themes.themes: Auto
 
-// PLAN-007 i18n：lang 贯穿取数链；界面文案全量 t_* 变量化（见 model）
-
 widget App {
+    use { package: map_view from "../../vendor/map-view" }
+
     msg {
         SelectCity(str),
+        MapSelect(str),
+        MapViewUpdate(str),
         Refresh,
         ToggleTheme,
         SetTheme(str),
@@ -143,6 +143,11 @@ widget App {
         var city_lons = []
         // 元素 {id, disp}；disp 重灌时预拼（首位 "★ "+name 主城市徽记）
         var cities_pills = []
+        var cities_geojson str = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+        var city_rev int = 1
+        var map_lon float = 110.0
+        var map_lat float = 34.0
+        var map_zoom float = 3.0
         // PLAN-002：空气组分 + 生活指数
         var pm25 str = "—"
         var pm10 str = "—"
@@ -356,6 +361,22 @@ widget App {
                         }
                     }
                 }
+
+                // PLAN-140：离线城市地图联动（与上方城市 pill 共用 cur_id）
+                map-view (
+                    instanceId: "weather-city-map",
+                    geojson: .cities_geojson,
+                    datasetId: "weather-cities",
+                    datasetRevision: .city_rev,
+                    centerLon: .map_lon,
+                    centerLat: .map_lat,
+                    zoom: .map_zoom,
+                    selectedId: .cur_id,
+                    title: "City Map",
+                    emptyLabel: .t_cities_empty,
+                    onselectionRequested: .MapSelect,
+                    onviewRequested: .MapViewUpdate
+                ) {}
 
                 // PLAN-006：设置中心（共享区，横竖屏皆可用；齿轮开合）
                 if .settings_open {
@@ -1052,6 +1073,17 @@ widget App {
                     k = k + 1
                 }
             }
+            let q str = "\""
+            var gfeats0 str = ""
+            var gi0 int = 0
+            while gi0 < .city_ids.len() {
+                let fitem = "{" + q + "id" + q + ":" + q + .city_ids.get(gi0) + q + "," + q + "type" + q + ":" + q + "Feature" + q + "," + q + "properties" + q + ":{" + q + "name" + q + ":" + q + .city_names.get(gi0) + q + "}," + q + "geometry" + q + ":{" + q + "type" + q + ":" + q + "Point" + q + "," + q + "coordinates" + q + ":[" + .city_lons.get(gi0) + "," + .city_lats.get(gi0) + "]}}"
+                if gi0 > 0 { gfeats0 = gfeats0 + "," }
+                gfeats0 = gfeats0 + fitem
+                gi0 = gi0 + 1
+            }
+            .cities_geojson = "{\"type\":\"FeatureCollection\",\"features\":[" + gfeats0 + "]}"
+            .city_rev = .city_rev + 1
             if .city_ids.len() == 0 {
                 // 空表：空态 hint、跳取数（保演示样本 + demo 注记，不闪错）
                 .cities_empty = true
@@ -1188,6 +1220,17 @@ widget App {
                         }
                         j = j + 1
                     }
+                    let q2 str = "\""
+                    var gfeats2 str = ""
+                    var gi2 int = 0
+                    while gi2 < .city_ids.len() {
+                        let fitem = "{" + q2 + "id" + q2 + ":" + q2 + .city_ids.get(gi2) + q2 + "," + q2 + "type" + q2 + ":" + q2 + "Feature" + q2 + "," + q2 + "properties" + q2 + ":{" + q2 + "name" + q2 + ":" + q2 + .city_names.get(gi2) + q2 + "}," + q2 + "geometry" + q2 + ":{" + q2 + "type" + q2 + ":" + q2 + "Point" + q2 + "," + q2 + "coordinates" + q2 + ":[" + .city_lons.get(gi2) + "," + .city_lats.get(gi2) + "]}}"
+                        if gi2 > 0 { gfeats2 = gfeats2 + "," }
+                        gfeats2 = gfeats2 + fitem
+                        gi2 = gi2 + 1
+                    }
+                    .cities_geojson = "{\"type\":\"FeatureCollection\",\"features\":[" + gfeats2 + "]}"
+                    .city_rev = .city_rev + 1
                     if .city_ids.len() == 0 {
                         .cities_empty = true
                         .main_id = ""
@@ -1309,6 +1352,67 @@ widget App {
             }
         }
 
+        // PLAN-140：地图联动选中（经同一 SelectCity 校验与持久化链路，无循环回调）
+        .MapSelect(payload) -> {
+            try {
+                let req = json.parse(payload)
+                let fid str = req.featureId
+                if fid == "" || fid == .cur_id { return }
+                var i int = 0
+                var found bool = false
+                var nm str = ""
+                var la str = ""
+                var lo str = ""
+                while i < .city_ids.len() {
+                    if .city_ids.get(i) == fid {
+                        found = true
+                        nm = .city_names.get(i)
+                        la = .city_lats.get(i)
+                        lo = .city_lons.get(i)
+                    }
+                    i = i + 1
+                }
+                if found {
+                    .cur_id = fid
+                    .cur_name = nm
+                    .cur_lat = la
+                    .cur_lon = lo
+                    .s_last_id = fid
+                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+                    let r = weather_report_at(la, lo, .s_temp_unit, .s_wind_unit, .lang)
+                    if r.ok {
+                        .live = true
+                        .condition = r.condition
+                        .cond_zh = r.cond_zh
+                        .icon = r.icon
+                        .temp = r.temp
+                        .feels = r.feels
+                        .humidity = r.humidity
+                        .wind = r.wind
+                        .uv = r.uv
+                        .aqi = r.aqi
+                        .aqi_level = r.aqi_level
+                        .pressure = r.pressure
+                        .visibility = r.visibility
+                        .updated_at = r.updated_at
+                        .hourly = r.hourly
+                        .daily = r.daily
+                        .data_note = .t_live_pre + r.source
+                        .source_label = r.source
+                    }
+                }
+            } catch {}
+        }
+
+        .MapViewUpdate(payload) -> {
+            try {
+                let req = json.parse(payload)
+                .map_lon = req.centerLon
+                .map_lat = req.centerLat
+                .map_zoom = req.zoom
+            } catch {}
+        }
+
         // PLAN-009：删除城市——remove → 重灌（★ 与 main_id 随重灌更新）；
         // 删的是当前城市 → 空表则空态跳取数 + 清 last_id 落盘，非空则
         // pick_city(0) 语义回落首城（记忆落盘 + 取数）；未选中不动
@@ -1337,6 +1441,17 @@ widget App {
                     }
                     j = j + 1
                 }
+                let q3 str = "\""
+                var gfeats3 str = ""
+                var gi3 int = 0
+                while gi3 < .city_ids.len() {
+                    let fitem = "{" + q3 + "id" + q3 + ":" + q3 + .city_ids.get(gi3) + q3 + "," + q3 + "type" + q3 + ":" + q3 + "Feature" + q3 + "," + q3 + "properties" + q3 + ":{" + q3 + "name" + q3 + ":" + q3 + .city_names.get(gi3) + q3 + "}," + q3 + "geometry" + q3 + ":{" + q3 + "type" + q3 + ":" + q3 + "Point" + q3 + "," + q3 + "coordinates" + q3 + ":[" + .city_lons.get(gi3) + "," + .city_lats.get(gi3) + "]}}"
+                    if gi3 > 0 { gfeats3 = gfeats3 + "," }
+                    gfeats3 = gfeats3 + fitem
+                    gi3 = gi3 + 1
+                }
+                .cities_geojson = "{\"type\":\"FeatureCollection\",\"features\":[" + gfeats3 + "]}"
+                .city_rev = .city_rev + 1
                 if .city_ids.len() == 0 {
                     .cities_empty = true
                     .main_id = ""
@@ -1543,6 +1658,17 @@ widget App {
                     }
                     j = j + 1
                 }
+                let q4 str = "\""
+                var gfeats4 str = ""
+                var gi4 int = 0
+                while gi4 < .city_ids.len() {
+                    let fitem = "{" + q4 + "id" + q4 + ":" + q4 + .city_ids.get(gi4) + q4 + "," + q4 + "type" + q4 + ":" + q4 + "Feature" + q4 + "," + q4 + "properties" + q4 + ":{" + q4 + "name" + q4 + ":" + q4 + .city_names.get(gi4) + q4 + "}," + q4 + "geometry" + q4 + ":{" + q4 + "type" + q4 + ":" + q4 + "Point" + q4 + "," + q4 + "coordinates" + q4 + ":[" + .city_lons.get(gi4) + "," + .city_lats.get(gi4) + "]}}"
+                    if gi4 > 0 { gfeats4 = gfeats4 + "," }
+                    gfeats4 = gfeats4 + fitem
+                    gi4 = gi4 + 1
+                }
+                .cities_geojson = "{\"type\":\"FeatureCollection\",\"features\":[" + gfeats4 + "]}"
+                .city_rev = .city_rev + 1
                 if .city_ids.len() == 0 {
                     .cities_empty = true
                     .main_id = ""
