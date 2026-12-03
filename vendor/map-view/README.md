@@ -29,7 +29,7 @@ map-view (
     centerLat: .map_lat,
     zoom: .map_zoom,
     selectedId: .cur_id,
-    on_selection_requested: .MapSelect,
-    on_view_requested: .MapViewUpdate
+    onselectionRequested: .MapSelect,
+    onviewRequested: .MapViewUpdate
 ) {}
 ```
