@@ -971,7 +971,7 @@ widget App {
             .layout_mode = "landscape"
             .forecast_tab = "hourly"
             // PLAN-009：先取设置（5 字段单位/语言/启动偏好/选中记忆），失败保默认
-            let rs = settings_get()
+            let rs = settings_get().await
             if rs.ok {
                 .s_temp_unit = rs.temp_unit
                 .s_wind_unit = rs.wind_unit
@@ -1057,7 +1057,7 @@ widget App {
             // PLAN-009：唯一有序城市表（后端持久化；读路径缺文件合成北京种子；
             // 空表=删光，合法持久态）。物化平行数组 + pill 列表（disp 预拼：
             // 首位带 ★ 主城市徽记）。失败按空表处理（空态 hint、跳取数）
-            let rc = cities_get()
+            let rc = cities_get().await
             if rc.ok {
                 var k int = 0
                 for x in rc.ids {
@@ -1110,7 +1110,7 @@ widget App {
                 .cur_lat = .city_lats.get(pick)
                 .cur_lon = .city_lons.get(pick)
                 // r10：起屏拉一次真实数据；失败静默保留上方演示样本
-                let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang)
+                let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang).await
                 if r.ok {
                     .live = true
                     .condition = r.condition
@@ -1161,7 +1161,7 @@ widget App {
             .search_subs = []
             .search_lats = []
             .search_lons = []
-            let r = weather_search(.search_q, .lang)
+            let r = weather_search(.search_q, .lang).await
             if r.ok {
                 var i int = 0
                 for x in r.ids {
@@ -1200,7 +1200,7 @@ widget App {
                 i = i + 1
             }
             if found {
-                let r2 = cities_add(id, nm, la, lo)
+                let r2 = cities_add(id, nm, la, lo).await
                 if r2.ok {
                     .city_ids = []
                     .city_names = []
@@ -1255,8 +1255,8 @@ widget App {
                     .cur_lat = .city_lats.get(idx)
                     .cur_lon = .city_lons.get(idx)
                     .s_last_id = id
-                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
-                    let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang)
+                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
+                    let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang).await
                     if r.ok {
                         .live = true
                         .condition = r.condition
@@ -1319,8 +1319,8 @@ widget App {
                 .cur_lat = la
                 .cur_lon = lo
                 .s_last_id = id
-                settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
-                let r = weather_report_at(la, lo, .s_temp_unit, .s_wind_unit, .lang)
+                settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
+                let r = weather_report_at(la, lo, .s_temp_unit, .s_wind_unit, .lang).await
                 if r.ok {
                     .live = true
                     .condition = r.condition
@@ -1378,8 +1378,8 @@ widget App {
                     .cur_lat = la
                     .cur_lon = lo
                     .s_last_id = fid
-                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
-                    let r = weather_report_at(la, lo, .s_temp_unit, .s_wind_unit, .lang)
+                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
+                    let r = weather_report_at(la, lo, .s_temp_unit, .s_wind_unit, .lang).await
                     if r.ok {
                         .live = true
                         .condition = r.condition
@@ -1417,7 +1417,7 @@ widget App {
         // 删的是当前城市 → 空表则空态跳取数 + 清 last_id 落盘，非空则
         // pick_city(0) 语义回落首城（记忆落盘 + 取数）；未选中不动
         .RemoveCity(id) -> {
-            let r3 = cities_remove(id)
+            let r3 = cities_remove(id).await
             if r3.ok {
                 var was_cur bool = false
                 if .cur_id == id {
@@ -1456,7 +1456,7 @@ widget App {
                     .cities_empty = true
                     .main_id = ""
                     .s_last_id = ""
-                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+                    settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
                 } else {
                     .cities_empty = false
                     .main_id = .city_ids.get(0)
@@ -1467,8 +1467,8 @@ widget App {
                         .cur_lat = .city_lats.get(0)
                         .cur_lon = .city_lons.get(0)
                         .s_last_id = .city_ids.get(0)
-                        settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
-                        let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang)
+                        settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
+                        let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang).await
                         if r.ok {
                             .live = true
                             .condition = r.condition
@@ -1525,12 +1525,12 @@ widget App {
 
         .SetTempUnit(u) -> {
             .s_temp_unit = u
-            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
         }
 
         .SetWindUnit(u) -> {
             .s_wind_unit = u
-            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
         }
 
         // PLAN-009：启动偏好互切（main↔last）→ 重拼 label → settings 落盘
@@ -1542,7 +1542,7 @@ widget App {
                 .s_startup = "main"
                 .s_startup_label = .t_startup_main
             }
-            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
         }
 
         // PLAN-007：语言切换——t_* 全量赋值 + 持久化；数据面语言下次取数生效
@@ -1632,13 +1632,13 @@ widget App {
                 .data_note = .t_data_note_demo
                 .source_label = .t_source_demo
             }
-            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id)
+            settings_set(.s_temp_unit, .s_wind_unit, .lang, .s_startup, .s_last_id).await
         }
 
         // PLAN-009：排序——move → 重灌（★ 与 main_id 随重灌更新）；当前
         // 选中不因移动而改选、不触发取数
         .MoveCity(id, dir) -> {
-            let rm = cities_move(id, dir)
+            let rm = cities_move(id, dir).await
             if rm.ok {
                 .city_ids = []
                 .city_names = []
@@ -1694,7 +1694,7 @@ widget App {
             .refreshing = true
             .updated_at = "--:--"
             if !.cities_empty {
-                let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang)
+                let r = weather_report_at(.cur_lat, .cur_lon, .s_temp_unit, .s_wind_unit, .lang).await
                 if r.ok {
                     .live = true
                     .condition = r.condition

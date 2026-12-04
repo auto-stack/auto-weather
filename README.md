@@ -55,6 +55,7 @@ auto run -r vm
 
 ```sh
 python tests/vm_smoke.py   # 需 D:/autostack/auto-lang/target/debug/auto.exe
+python tests/ace_acceptance.py -v   # ACE 包车道验收（auto-os/apps.manifest: launch="ace"）
 ```
 
 
